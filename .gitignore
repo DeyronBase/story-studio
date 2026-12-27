@@ -1,0 +1,54 @@
+# зависимости и сборки
+node_modules/
+dist/
+target/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# секреты — никогда в Git
+.env
+.env.*
+*.key
+*.pem
+secrets*
+credentials*
+accounts.json
+
+# данные пользователя и логи
+*.db
+*.db-wal
+*.db-shm
+logs/
+*.log
+
+# среда
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# чужие репозитории из исследования — только для чтения, не наш код
+research/repos/
+
+# сторонний vids-mcp (свой git-репозиторий)
+tools/vids-mcp/
+
+
+# пробные ролики
+demo/
+review/
+
+# сборка установщика (packaging/build.py)
+build/
+release/
+
+# видеоурок: кадры, звук и рендеры
+tutorial/assets/
+tutorial/renders/
+tutorial/video/assets/
+tutorial/video/.hyperframes/
+tutorial/video/renders/
+tutorial/video/node_modules/
+tutorial/video/.thumbnails/
+tutorial/video/.waveform-cache/
