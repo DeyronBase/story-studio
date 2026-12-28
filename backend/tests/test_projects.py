@@ -188,7 +188,7 @@ def test_flow_generation_settings():
     assert veo["model"] == "Veo 3.1 - Lite" and veo["resolution"] == "720p" and veo["aspect_ratio"] == "9:16"  # фон — только Veo 3.1 Lite
     assert image_opts(DEFAULTS)["model"] == "Nano Banana 2.1" and image_opts(DEFAULTS, host=True)["model"] == "Nano Banana 3"
     assert image_opts({**DEFAULTS, "flow_image_model": "nano_banana_2"})["model"] == "Nano Banana 2.1"  # старое значение
-    assert image_opts({**DEFAULTS, "flow_image_model": "nano_banana_pro"})["model"] == "Nano Banana Pro"
+    assert image_opts({**DEFAULTS, "flow_image_model": "nano_banana_pro"})["model"] == "Nano Banana 3"  # Pro ушла из Flow
 
 
 def test_files_only_inside_own_folder(client, fake_claude):
@@ -386,7 +386,8 @@ def test_auto_chain_without_review(client, fake_claude):
     assert auto_style(db.connect(), pid) in {"cine", "drama", "noir"}
 
 
-def test_flow_ledger_no_reorder_after_restart(client):
+def test_flow_ledger_no_reorder_after_restart(client, monkeypatch):
+    monkeypatch.setattr("storystudio.flow.check", lambda n: {})  # без настоящего Chrome
     from storystudio import draw_job
 
     class Ctx:

@@ -70,11 +70,14 @@ export function noRestore(dir: string): void {
 
 // Real Chrome with a dedicated profile: Google sign-in works normally and the
 // session persists, while the user's everyday profile is never touched.
-async function launchChrome(): Promise<void> {
+export function chromeExecutable(): string {
   const chromePath = CHROME_PATHS.find((p) => existsSync(p));
-  if (!chromePath) {
-    throw new Error("Google Chrome not found. Set FLOW_MCP_CHROME to the Chrome executable path.");
-  }
+  if (!chromePath) throw new Error("Google Chrome not found. Set FLOW_MCP_CHROME to the Chrome executable path.");
+  return chromePath;
+}
+
+async function launchChrome(): Promise<void> {
+  const chromePath = chromeExecutable();
   mkdirSync(PROFILE_DIR, { recursive: true });
   noRestore(PROFILE_DIR);
   const child = spawn(
@@ -111,7 +114,17 @@ export async function getBrowser(): Promise<Browser> {
     await launchChrome();
     launchedAt = Date.now();
   }
-  browser = await chromium.connectOverCDP(CDP_URL);
+  try {
+    browser = await chromium.connectOverCDP(CDP_URL);
+  } catch (e) {
+    // On a Mac, Chrome keeps running after its last window is closed, and a new CDP connection then fails with
+    // "Browser context management is not supported" (seen 2026-12-07 when the Flow window had no tabs left).
+    // Opening one tab through DevTools' own endpoint brings a window back; then connect again.
+    if (!/context management is not supported/i.test(String(e))) throw e;
+    await fetch(`${CDP_URL}/json/new?${inEnglish(FLOW_URL)}`, { method: "PUT" }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 2500));
+    browser = await chromium.connectOverCDP(CDP_URL);
+  }
   tidied = false;
   return browser;
 }
@@ -179,7 +192,10 @@ export async function getFlowPage(): Promise<Page> {
   const b = await getBrowser();
   const context = b.contexts()[0];
   if (!context) throw new Error("Chrome has no browser context; restart the Flow Chrome window.");
-  const existing = await flowTab(context);
+  // FLOW_MCP_TAB (part of an address) makes a test copy drive its own tab and never the shared Flow window.
+  const only = process.env.FLOW_MCP_TAB;
+  const existing = only ? context.pages().find((p) => FLOW_HOSTS.test(p.url()) && p.url().includes(only)) : await flowTab(context);
+  if (only && !existing) throw new Error(`No Flow tab whose address contains "${only}" (FLOW_MCP_TAB).`);
   if (existing) {
     ownPage = existing;
     await tidyTabs(context, existing);

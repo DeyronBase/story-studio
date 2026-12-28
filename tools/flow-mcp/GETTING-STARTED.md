@@ -11,9 +11,9 @@ talking to an AI assistant, or click through it yourself in its control panel, *
 ## 1. What it costs
 
 **Flow itself: free.** All you need is a Google account (a Gmail). Flow gives every account **50 free
-credits a day**; unused credits don't carry over. Stills cost nothing, and a short video clip is about 7–12
-credits, so a free account makes a few clips a day. A paid Google AI plan adds more credits and unlocks
-1080p downloads.
+credits a day**; unused credits don't carry over. Stills cost nothing. Video costs 1 credit a second at 360p
+and 3 at 720p, so an 8-second clip is 8 or 24 credits and a free account makes a few clips a day. A paid Google
+AI plan adds more credits and unlocks 1080p downloads.
 
 **An AI assistant: optional, and you only need one.**
 
@@ -41,7 +41,7 @@ and connects the tool to itself, so there is no separate "connect" step.
 **1.** Open your assistant and paste this:
 
 > *Set up Flow MCP from https://github.com/GTAI-1/flow-mcp for me. Install anything it needs that I don't
-> have yet (Node.js 22 or newer, Google Chrome and FFmpeg), put it in my home folder, build
+> have yet (Node.js 22 or newer, Google Chrome, FFmpeg and whisper.cpp), put it in my home folder, build
 > it, connect it to yourself, then run `npm run login`.*
 
 It asks your permission before each step. Say yes.
@@ -75,7 +75,7 @@ a few commands into **Terminal** (Mac) or **PowerShell** (Windows).
 **Mac.** Install [Homebrew](https://brew.sh) first if you don't have it (it asks for your password), then:
 
 ```bash
-brew install node ffmpeg git
+brew install node ffmpeg whisper-cpp git
 ```
 
 **Windows.** One at a time, skipping any you already have:
@@ -96,7 +96,9 @@ winget install Git.Git
 winget install Google.Chrome
 ```
 
-Then close and reopen PowerShell.
+Then close and reopen PowerShell. Captions on Windows also need `whisper-cli.exe` from the
+[whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), somewhere on your PATH. Skip it if
+you don't want captions.
 
 ### B2. Get Flow MCP
 
@@ -181,14 +183,15 @@ asks before spending.
 1. *"Check my Flow session."*
 2. *"Create a character called Pip, a small lamplighter in a flat cartoon style."* (free)
 3. *"Draw three stills with Pip: a dark rooftop, him lighting a lamp, the whole hillside glowing."* (free)
-4. *"Turn the first still into an 8-second clip at 720p."* (about 12 credits)
+4. *"Turn the first still into an 8-second clip at 360p."* (8 credits; 24 at 720p)
 5. *"Record a warm narration for it."* (free)
 6. *"Put the narration on the clip."* (free)
+7. *"Add bold captions."* (free)
 
 Everything you make is saved in the **flow-mcp-out** folder in your home folder.
 
 **No assistant?** Open Flow Studio and work through its tabs from left to right: Cast, Frames, Shots,
-Voice, Restyle, Cut.
+Voice, Restyle, Cut, Captions.
 
 ---
 

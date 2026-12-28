@@ -31,7 +31,39 @@ BASE_CDP = 9360
 
 
 def tool_dir() -> Path:
-    """flow-mcp: в установленной программе — рядом с сервером (папка flow-mcp), в исходниках — tools/flow-mcp."""
+    """Какой flow-mcp работает: обновлённый или починенный пользователем (flow_program.py), иначе — из установщика."""
+    a = active_version()
+    return root() / "program" / a["dir"] if a else bundled_dir()
+
+
+def bundled_stamp() -> str:
+    """Какая версия flow-mcp приехала с программой."""
+    try:
+        return (bundled_dir() / "version.json").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def active_version() -> dict[str, Any] | None:
+    """Своя версия пользователя. Новая версия Story Studio привозит свежий flow-mcp — прежняя своя тогда не нужна."""
+    try:
+        a = json.loads((root() / "program" / "active.json").read_text(encoding="utf-8"))
+        d = root() / "program" / a["dir"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if a.get("bundled") != bundled_stamp() or not (d / "dist" / "core.js").is_file():
+        return None
+    if not (d / "node_modules").exists():  # программу перенесли в другую папку
+        try:
+            from .flow_program import _link_modules
+            _link_modules(d)
+        except OSError:
+            return None
+    return a
+
+
+def bundled_dir() -> Path:
+    """flow-mcp из установщика: рядом с сервером (папка flow-mcp), в исходниках — tools/flow-mcp."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent.parent / "flow-mcp"
     return Path(__file__).resolve().parents[3] / "tools" / "flow-mcp"
@@ -39,7 +71,7 @@ def tool_dir() -> Path:
 
 def node_exe() -> str | None:
     """Node.js из установщика (flow-mcp/node.exe), иначе установленный в системе."""
-    own = tool_dir() / "node.exe"
+    own = bundled_dir() / "node.exe"
     return str(own) if own.is_file() else shutil.which("node")
 
 
@@ -147,7 +179,8 @@ class Flow:
         remember_secret(t)
         return t
 
-    def start(self) -> str:
+    def start(self, program: Path | None = None) -> str:
+        """program — проверить другую версию flow-mcp (flow_program.py); обычно — tool_dir()."""
         with self.lock:
             if self.ours() and self.alive():
                 return "уже запущен"
@@ -165,7 +198,7 @@ class Flow:
             for k in ("FLOW_MCP_PROFILE", "FLOW_MCP_PROXY", "FLOW_MCP_PROXY_USER", "FLOW_MCP_PROXY_PASS", "FLOW_MCP_PROJECT"):
                 env.pop(k, None)
             log_path = Path(os.environ.get("TEMP", h)) / f"storystudio-flow-mcp-{self.n}.log"
-            d = tool_dir()
+            d = program or tool_dir()
             # flow-mcp живёт отдельно от сервера: перезапуск сервера не закрывает Flow и не обрывает заказы —
             # новый сервер подхватывает его по pid-файлу. Закрывается он, когда работы во Flow нет (stop_idle).
             launcher = ("import subprocess,sys;"
@@ -399,7 +432,7 @@ def stop_all() -> None:
 
 # Подписи — как в меню моделей Flow (flow-mcp выбирает пункт, содержащий подпись). Решение 2026-12-11:
 # ведущий — Nano Banana 3 (точнее), сцены — Nano Banana 2.1; видео фона — Veo 3.1 (дешевле), видео ведущего — качественнее.
-IMAGE_MODELS = {"nano_banana_3": "Nano Banana 3", "nano_banana_21": "Nano Banana 2.1", "nano_banana_pro": "Nano Banana Pro",
+IMAGE_MODELS = {"nano_banana_3": "Nano Banana 3", "nano_banana_21": "Nano Banana 2.1", "nano_banana_pro": "Nano Banana 3",  # Pro ушла из Flow 22.12.2026
                 "nano_banana_2_lite": "2 Lite", "nano_banana_2": "Nano Banana 2.1"}  # nano_banana_2 — старое значение настройки
 BG_VIDEO_MODEL = "veo_31_lite"  # видео фона — всегда Veo 3.1 Lite (≈10 кредитов, 8 с); Omni — только ведущему
 VIDEO_MODELS = {"omni_flash": "Omni", "veo_31_lite": "Veo 3.1 - Lite", "veo_31_fast": "Veo 3.1 - Fast", "veo_31_quality": "Veo 3.1 - Quality"}

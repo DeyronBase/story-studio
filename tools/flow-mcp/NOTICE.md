@@ -1,7 +1,7 @@
 # flow-mcp (сторонний проект)
 
 Источник: https://github.com/GTAI-1/flow-mcp (автор — GTAI-1), лицензия ISC (см. package.json).
-Взят с правками для Story Studio; правки помечены в коде комментариями `ASTRA (…)`. Запуск из программы —
+Взят с правками для Story Studio; правки помечены в коде комментариями `ASTRA (…)` и `Story Studio (…)`. Запуск из программы —
 `studio_server.mjs` (порт, папки и профиль Chrome задаёт сервер Story Studio, см. backend/src/storystudio/flow.py).
 
 Предупреждение автора: автоматическое использование Google Flow может нарушать правила Google — на свой риск.

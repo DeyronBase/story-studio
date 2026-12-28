@@ -6,6 +6,7 @@ import type { FlowAccount, Settings } from '../api/types';
 import { Seg, Tag, Toggle, Select, fmt, toast } from '../components/ui';
 import { ago } from '../data/projects';
 import { IMAGE_MODELS } from './hostGen';
+import FlowProgram from './FlowProgram';
 
 type St = 'ready' | 'quota' | 'login';
 const tag: Record<St, [string, string]> = { ready: ['green', 'Готов'], quota: ['red', 'Нет кредитов'], login: ['', 'Нужен вход'] };
@@ -88,7 +89,7 @@ export default function FlowAccounts() {
     <div className="col" style={{ gap: 14, padding: '4px 0', height: '100%', minHeight: 0 }}>
       {card(<><span className="label">Генерация</span>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: '16px 20px' }}>
-          {field('Модель картинок', <Select value={s.flow_image_model === 'nano_banana_2' ? 'nano_banana_21' : s.flow_image_model} onChange={(v) => put({ flow_image_model: v })} options={IMAGE_MODELS} />)}
+          {field('Модель картинок', <Select value={({ nano_banana_2: 'nano_banana_21', nano_banana_pro: 'nano_banana_3' } as Record<string, string>)[s.flow_image_model] ?? s.flow_image_model} onChange={(v) => put({ flow_image_model: v })} options={IMAGE_MODELS} />)}
           {field('Модель видео фона', fixed('Veo 3.1 Lite · ≈10 кр.'))}
           {field('Качество видео', <Seg value={s.flow_video_res === '360p' ? '720p' : s.flow_video_res} onChange={(v) => put({ flow_video_res: v })} options={[{ id: '720p', label: '720p' }, { id: '1080p', label: '1080p' }]} />)}
           {field('Длина клипа', fixed('8 с'))}
@@ -96,6 +97,7 @@ export default function FlowAccounts() {
           {field('Картинок одновременно', <Seg value={String(s.flow_inflight)} onChange={(v) => put({ flow_inflight: +v })} options={['1', '2', '3', '4'].map((x) => ({ id: x, label: x }))} />)}
           {field('Пауза между заказами', <Seg value={s.flow_pause} onChange={(v) => put({ flow_pause: v })} options={[{ id: 'p1', label: 'до 2 с' }, { id: 'p2', label: '2–4' }, { id: 'p3', label: '4–7' }, { id: 'p4', label: '6–10' }]} />)}
         </div></>)}
+      <FlowProgram />
       {stats}
       {/* аккаунты — до самого низа; когда их станет много, список листается внутри */}
       <div className="card" style={{ padding: 20, cursor: 'default', flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column' }}>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -34,6 +35,16 @@ def _version(cmd: list[str], pattern: str = r"(\d+\.\d+(?:\.\d+)?)") -> str | No
     return m.group(1) if m else "?"
 
 
+def claude_logged_in() -> bool:
+    """Выполнен ли вход в Claude Code. Старая версия без этой команды — считаем, что да: ошибку покажет сама работа."""
+    try:
+        out = subprocess.run([shutil.which("claude") or "claude", "auth", "status"], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=20, creationflags=NO_WINDOW)
+        return json.loads(out.stdout).get("loggedIn") is not False
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return True
+
+
 def check_all(settings: dict) -> list[dict]:
     s = secrets.status()
     out: list[Conn] = []
@@ -43,7 +54,8 @@ def check_all(settings: dict) -> list[dict]:
                     "Официальный API — свои ключи" if reddit_keys else "Поиск через архив Arctic Shift — ключи не нужны · новые посты через ~2 дня", "keys"))
 
     v = _version(["claude", "--version"])
-    out.append(Conn("claude", "Claude Code", "ok" if v else "warn", f"Версия {v}" if v else "Не найден — нужен: пишет сценарии, планы сцен и упаковку", "check" if v else "install"))
+    login = bool(v) and not claude_logged_in()
+    out.append(Conn("claude", "Claude Code", "ok" if v and not login else "warn", "Нужен вход — в терминале: claude auth login" if login else f"Версия {v}" if v else "Не найден — нужен: пишет сценарии, планы сцен и упаковку", "check" if v else "install"))
 
     v = _version(["codex", "--version"])
     out.append(Conn("codex", "Codex", "ok" if v else "off", f"Версия {v}" if v else "Необязательно — запасной агент", "check" if v else "install"))

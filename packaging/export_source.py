@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "StoryStudio-source.zip"
 TRACKED = ["app", "backend", "packaging", "design", "README.md", "LICENSE", ".gitignore", ".gitattributes"]
 FLOW = ROOT / "tools" / "flow-mcp"
-FLOW_FILES = ["studio_server.mjs", "package.json", "package-lock.json", "tsconfig.json", "README.md",
+FLOW_FILES = ["studio_server.mjs", "package.json", "package-lock.json", "tsconfig.json", "version.json", "LICENSE", "README.md", "studio/index.html",
               "GETTING-STARTED.md", "OVERVIEW.md"]
 
 FLOW_NOTICE = """# flow-mcp (сторонний проект)
 
 Источник: https://github.com/GTAI-1/flow-mcp (автор — GTAI-1), лицензия ISC (см. package.json).
-Взят с правками для Story Studio; правки помечены в коде комментариями `ASTRA (…)`. Запуск из программы —
+Взят с правками для Story Studio; правки помечены в коде комментариями `ASTRA (…)` и `Story Studio (…)`. Запуск из программы —
 `studio_server.mjs` (порт, папки и профиль Chrome задаёт сервер Story Studio, см. backend/src/storystudio/flow.py).
 
 Предупреждение автора: автоматическое использование Google Flow может нарушать правила Google — на свой риск.
@@ -71,6 +71,8 @@ def main() -> None:
             files[f"tools/flow-mcp/{f}"] = (FLOW / f).read_bytes()
     for p in sorted((FLOW / "src").glob("*.ts")):
         files[f"tools/flow-mcp/src/{p.name}"] = p.read_bytes()
+    for p in sorted((FLOW / "test").glob("*.mjs")):
+        files[f"tools/flow-mcp/test/{p.name}"] = p.read_bytes()
     files["tools/flow-mcp/NOTICE.md"] = FLOW_NOTICE.encode("utf-8")
 
     hits = [h for name, data in files.items() for h in check(name, data)]

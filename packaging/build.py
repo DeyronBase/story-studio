@@ -2,7 +2,8 @@
 
 1. Сервер (Python) → build/backend (PyInstaller, одна папка с exe).
 2. FFmpeg (ffmpeg.exe, ffprobe.exe) → build/backend/ffmpeg — берётся из PATH этого компьютера.
-3. flow-mcp (tools/flow-mcp: dist, studio_server.mjs, зависимости без dev) + node.exe → build/flow-mcp.
+3. flow-mcp (tools/flow-mcp: сборка, исходники, тесты, зависимости с TypeScript) + node.exe → build/flow-mcp.
+   Исходники и TypeScript нужны программе: она обновляет и чинит Flow сама (backend/src/storystudio/flow_program.py).
 4. Окно (Tauri) + мастер установки Inno Setup 6.7 (packaging/installer) → build/installer/StoryStudio-Setup-<версия>.exe
 
 Модели параллакса в установщик не входят (1,3 ГБ) — программа скачивает их сама при первом запуске.
@@ -54,10 +55,14 @@ def flow_mcp() -> None:
     shutil.rmtree(dst, ignore_errors=True)
     dst.mkdir(parents=True)
     run(["npm", "run", "build"], src)
-    shutil.copytree(src / "dist", dst / "dist")
-    for name in ("studio_server.mjs", "package.json", "package-lock.json", "NOTICE.md", "README.md"):
+    run(["node", "--test", "test/*.test.mjs"], src)
+    for name in ("dist", "src", "test", "studio"):
+        shutil.copytree(src / name, dst / name)
+    for name in ("studio_server.mjs", "package.json", "package-lock.json", "tsconfig.json", "version.json", "LICENSE", "README.md"):
         shutil.copy2(src / name, dst / name)
-    run(["npm", "ci", "--omit=dev", "--no-audit", "--no-fund"], dst)
+    from export_source import FLOW_NOTICE
+    (dst / "NOTICE.md").write_text(FLOW_NOTICE, encoding="utf-8")
+    run(["npm", "ci", "--no-audit", "--no-fund"], dst)
     node = shutil.which("node")
     if not node:
         sys.exit("Node.js не найден — нужен для сборки flow-mcp")

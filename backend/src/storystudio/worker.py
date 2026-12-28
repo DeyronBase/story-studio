@@ -162,7 +162,7 @@ def set_status(con: sqlite3.Connection, jid: int, status: str) -> None:
 # а Claude пишет). Внутри полосы — строго по одному: Flow не получает два заказа разом, Lumean — две озвучки.
 LANES: dict[str, set[str]] = {
     "voice": {"voice"},
-    "flow": {"draw", "pack", "bgloops", "host", "styles"},
+    "flow": {"draw", "pack", "bgloops", "host", "styles", "flowfix"},
     "render": {"render"},
 }
 

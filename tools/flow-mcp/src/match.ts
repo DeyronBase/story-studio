@@ -82,6 +82,47 @@ export function orphanOf(title: string, orphans: string[], open: string[]): numb
 // prompt, its answer the picture's id, the prompt again and the address of the file, or the code of a refusal. Read by plain positions: a
 // change of Flow's format leaves the prompt empty, the order fails as not sent and nothing is guessed.
 export const ORDER_CALL = "ogiZ0b";
+// Story Studio (28.12.2026): Flow answers an order at once with the picture's id only (Z9cAtf) and the page then asks about it (iFxMud)
+// until its address comes. A picture in such an answer: [id, project, .., [[seconds, nanos], .., [state], .., address?], [[.., prompt at 7,
+// .., address at 13]]]; the state: 6 in the queue, 2 being drawn, 3 done, 4 failed.
+export const NEW_ORDER_CALL = "Z9cAtf";
+export const DATA_CALL = "/batchexecute";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface FlowPicture { id: string; prompt: string; created: number; address?: string; state?: number; error?: string }
+
+// Every picture of an answer of Flow, told by its shape and not by the name of the call: Flow renames its calls
+export function picturesIn(body: string): FlowPicture[] {
+  const found = new Map<string, FlowPicture>();
+  const look = (x: unknown, depth: number): void => {
+    if (!Array.isArray(x) || depth > 6) return;
+    const media = Array.isArray(x[6]) && Array.isArray(x[6][0]) ? (x[6][0] as unknown[]) : null;
+    if (typeof x[0] === "string" && UUID.test(x[0]) && Array.isArray(x[5]) && media && typeof media[7] === "string") {
+      const info = x[5] as unknown[];
+      const state = Array.isArray(info[8]) ? Number(info[8][0]) : undefined;
+      const address = [media[13], info[10]].find((a) => typeof a === "string" && a.startsWith("https://")) as string | undefined;
+      found.set(x[0], {
+        id: x[0], prompt: plainWords(media[7]), created: Array.isArray(info[0]) ? Number(info[0][0]) || 0 : 0, address, state,
+        error: state === 4 ? JSON.stringify([info.slice(8), x.slice(7)]).match(/[A-Z]{3,}_[A-Z_]{4,}/)?.[0] ?? "the generation failed" : undefined,
+      });
+      return;
+    }
+    for (const y of x) look(y, depth + 1);
+  };
+  for (const line of String(body ?? "").split("\n")) {
+    if (!line.startsWith("[[")) continue;
+    try {
+      for (const row of JSON.parse(line) as unknown[][]) if (row[0] === "wrb.fr" && typeof row[2] === "string") look(JSON.parse(row[2]), 0);
+    } catch { /* a part that is no answer */ }
+  }
+  return [...found.values()];
+}
+
+// Why an order's answer holds no picture: Flow's own code of the refusal
+export function refusalIn(body: string): string {
+  return String(body ?? "").match(/PUBLIC_ERROR_[A-Z_]+/)?.[0]
+    ?? String(body ?? "").match(/(?:RESOURCE|INVALID|PERMISSION|FAILED|UNAVAILABLE)_[A-Z_]+/)?.[0] ?? "no picture in the answer";
+}
 
 function plainWords(text: string): string {
   return String(text ?? "").replace(/\s+/g, " ").trim();
@@ -94,6 +135,7 @@ export function sameOrder(a: string, b: string): boolean {
 export function promptOfOrder(post: string | null | undefined): string {
   try {
     const call = JSON.parse(new URLSearchParams(post ?? "").get("f.req") ?? "")[0][0];
+    if (call[0] === NEW_ORDER_CALL) return plainWords(JSON.parse(call[1])[0][0][8][0][0][0]);
     return call[0] === ORDER_CALL ? plainWords(JSON.parse(call[1])[1][0][8][0][0][0]) : "";
   } catch {
     return "";

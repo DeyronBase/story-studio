@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "Story Studio"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 SUBDIRS = ("database", "projects", "library", "logs", "imports")
 
 

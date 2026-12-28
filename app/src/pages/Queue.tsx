@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, FolderOpen, RotateCcw, Pause, Play, Square, CheckCircle2, AlertCircle, Loader2, Circle, Clock, Radar, FileText, Users, Image as ImageIcon,
-  Mic, Clapperboard, Film, UserRound, Palette, Tags, ListChecks } from 'lucide-react';
+  Mic, Clapperboard, Film, UserRound, Palette, Tags, ListChecks, Wrench } from 'lucide-react';
 import { useApp } from '../context';
 import { api } from '../api/client';
 import { useApi } from '../api/hooks';
@@ -15,7 +15,7 @@ interface Job {
 const KIND: Record<string, [string, typeof Radar]> = {
   scan: ['Поиск историй', Radar], recheck: ['Проверка удалённых', Radar], triage: ['Разметка историй', Tags],
   script: ['Сценарий', FileText], script_edit: ['Правка сценария', FileText], plan: ['Персонажи и сцены', Users],
-  draw: ['Картинки', ImageIcon], voice: ['Озвучка', Mic], bgloops: ['Видео-петли фона', Film], render: ['Монтаж', Clapperboard],
+  flowfix: ['Программа Flow', Wrench], draw: ['Картинки', ImageIcon], voice: ['Озвучка', Mic], bgloops: ['Видео-петли фона', Film], render: ['Монтаж', Clapperboard],
   host: ['Ведущий', UserRound], style: ['Стиль', Palette], demo: ['Проверка очереди', ListChecks],
 };
 const STEP: Record<string, string> = {

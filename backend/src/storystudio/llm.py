@@ -14,6 +14,7 @@ import json
 import time
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -50,6 +51,16 @@ class Answer:
     text: str
     engine: str  # "claude:sonnet", "api:google/gemini-2.5-flash-lite" …
     cost_usd: float | None = None
+
+
+LOGIN = "Нужен вход в Claude Code: откройте терминал, выполните claude auth login и повторите"
+
+
+def claude_error(text: str) -> str:
+    """Ошибка Claude Code понятными словами: истёкший вход — самая частая причина."""
+    if re.search(r"authenticat|OAuth|not logged in|/login|Invalid API key", text, re.I):
+        return LOGIN
+    return f"Claude Code: {text[:200]}"
 
 
 def limits_file():
@@ -107,9 +118,9 @@ def claude_cli(system: str, user: str, model: str, timeout: float = 300,
         try:
             j = _parse_output(out.stdout)
         except ValueError:
-            raise LLMError(f"Claude Code: {(out.stderr or out.stdout).strip()[:200] or 'пустой ответ'}")
+            raise LLMError(claude_error((out.stderr or out.stdout).strip() or "пустой ответ"))
         if j.get("is_error") or j.get("subtype", "success") != "success":
-            raise LLMError(f"Claude Code: {str(j.get('result') or j.get('subtype'))[:200]}")
+            raise LLMError(claude_error(str(j.get("result") or j.get("subtype"))))
         cost += j.get("total_cost_usd") or 0
         if schema and j.get("structured_output") is not None:
             return Answer(json.dumps(j["structured_output"], ensure_ascii=False), f"claude:{model}", cost)

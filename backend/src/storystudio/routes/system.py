@@ -7,7 +7,7 @@ from pathlib import Path
 import os
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import connections, db, secrets
@@ -261,6 +261,44 @@ def add_flow_account() -> dict[str, Any]:
         return flow.view(flow.add())
     except Exception as e:
         raise HTTPException(400, str(e))
+
+
+class FlowProgramIn(BaseModel):
+    text: str = ""
+
+
+@router.get("/flow/program", dependencies=[Auth])
+def get_flow_program(con: sqlite3.Connection = DB) -> dict[str, Any]:
+    """Версия программы Flow и что с ней сейчас происходит (обновление, починка)."""
+    from .. import flow_program
+    j = con.execute("SELECT id, status, error, params_json FROM jobs WHERE kind='flowfix' ORDER BY id DESC LIMIT 1").fetchone()
+    return {**flow_program.view(), "job": {"id": j["id"], "status": j["status"], "error": j["error"]} if j else None}
+
+
+@router.post("/flow/program/{action}", dependencies=[Auth])
+def flow_program_action(action: str, request: Request, body: FlowProgramIn | None = None, con: sqlite3.Connection = DB) -> dict[str, Any]:
+    """check — есть ли новая версия; update — обновить; fix — починить с Claude; reset — вернуть версию из установщика."""
+    from .. import flow_program, worker
+    busy = con.execute("SELECT 1 FROM jobs WHERE kind='flowfix' AND status IN ('queued','running')").fetchone()
+    try:
+        if action == "check":
+            flow_program.check_updates()
+        elif action not in ("update", "fix", "reset"):
+            raise HTTPException(404, "Нет такого действия")
+        elif busy:
+            raise HTTPException(409, "Flow уже обновляется")
+        elif action == "reset":
+            q = ",".join("?" * len(worker.LANES["flow"]))
+            if con.execute(f"SELECT 1 FROM jobs WHERE status='running' AND kind IN ({q})", tuple(worker.LANES["flow"])).fetchone():
+                raise HTTPException(409, "Flow сейчас работает — дождитесь конца задания")
+            flow_program.reset()
+        else:
+            worker.enqueue(con, "flowfix", {"mode": action, "text": (body.text if body else "").strip()[:4000]},
+                           title="Обновление Flow" if action == "update" else "Починка Flow")
+            request.app.state.worker.wake()
+    except worker.Permanent as e:
+        raise HTTPException(502, str(e))
+    return get_flow_program(con)
 
 
 @router.post("/flow/accounts/{n}/{action}", dependencies=[Auth])
