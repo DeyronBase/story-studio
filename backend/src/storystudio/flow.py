@@ -141,6 +141,10 @@ def stop_idle() -> None:
             get(a["n"]).stop()
 
 
+class NotStarted(RuntimeError):
+    """Windows не дала запустить flow-mcp — дело не в его коде."""
+
+
 class Flow:
     """Один аккаунт: свой flow-mcp и свой Chrome."""
 
@@ -201,16 +205,21 @@ class Flow:
             d = program or tool_dir()
             # flow-mcp живёт отдельно от сервера: перезапуск сервера не закрывает Flow и не обрывает заказы —
             # новый сервер подхватывает его по pid-файлу. Закрывается он, когда работы во Flow нет (stop_idle).
-            launcher = ("import subprocess,sys;"
-                        "p=subprocess.Popen(sys.argv[1:],stdin=subprocess.DEVNULL,"
-                        f"stdout=open({str(log_path)!r},'ab'),stderr=subprocess.STDOUT,creationflags=0x08000000|0x00000200|0x01000000);"
+            # Флаг 0x01000000 отделяет его и от группы процессов программы; где Windows это запрещает — запуск без флага.
+            launcher = ("import subprocess,sys\n"
+                        f"o=open({str(log_path)!r},'ab')\n"
+                        "def go(f): return subprocess.Popen(sys.argv[1:],stdin=subprocess.DEVNULL,stdout=o,stderr=subprocess.STDOUT,creationflags=f)\n"
+                        "try: p=go(0x08000000|0x00000200|0x01000000)\n"
+                        "except PermissionError: p=go(0x08000000|0x00000200)\n"
                         "print(p.pid)")
             try:
                 r = subprocess.run([sys.executable, "-c", launcher, node, str(d / "studio_server.mjs")], cwd=d, env=env,
                                    capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW)
+                if not r.stdout.strip():
+                    raise ValueError((r.stderr.strip().splitlines() or ["нет ответа"])[-1][:200])
                 self.pid = int(r.stdout.strip().splitlines()[-1])
-            except (OSError, ValueError, IndexError, subprocess.SubprocessError) as e:
-                raise RuntimeError(f"flow-mcp не запустился: {e}")
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                raise NotStarted(f"flow-mcp не запустился: {e}")
             (h / "flow-mcp.pid").write_text(str(self.pid), encoding="utf-8")
             for _ in range(60):
                 if not _pid_alive(self.pid):

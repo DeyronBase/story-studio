@@ -1272,5 +1272,6 @@
 "снимок не получился: {0}": "the snapshot failed: {0}",
 "Нужен вход в Claude Code: откройте терминал, выполните claude auth login и повторите": "Sign in to Claude Code: open a terminal, run claude auth login and try again",
 "Нужен вход — в терминале: claude auth login": "Sign-in needed — in a terminal: claude auth login",
-"пустой ответ": "empty answer"
+"пустой ответ": "empty answer",
+"нет ответа": "no answer"
 }

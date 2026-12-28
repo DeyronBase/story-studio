@@ -80,3 +80,20 @@ def test_claude_cli_schema_retry():
 
     a = llm.claude_cli("s", "u", "opus", runner=runner, schema={"type": "object"})
     assert len(calls) == 2 and json.loads(a.text) == {"problems": []} and abs(a.cost_usd - 0.2) < 1e-9
+
+
+def test_multiline_rules_reach_claude_whole(monkeypatch):
+    """claude.cmd обрезает аргумент на первом переводе строки — правила передаются файлом."""
+    import subprocess
+    from pathlib import Path
+    from storystudio import llm
+    monkeypatch.setattr(llm.shutil, "which", lambda n: "claude.cmd")
+    seen = {}
+
+    def runner(cmd, **kw):
+        assert not any("\n" in a for a in cmd)
+        seen["path"] = Path(cmd[cmd.index("--system-prompt-file") + 1])
+        seen["text"] = seen["path"].read_text(encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, '{"result": "ok"}', "")
+    llm.claude_cli("первая строка\nвторая строка", "u", "opus", runner=runner)
+    assert seen["text"] == "первая строка\nвторая строка" and not seen["path"].exists()

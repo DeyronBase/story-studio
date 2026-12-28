@@ -18,8 +18,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Iterator, Literal
 
 from . import ai, secrets
 
@@ -97,7 +98,29 @@ def _parse_output(stdout: str) -> dict[str, Any]:
     return result
 
 
+@contextmanager
+def system_file(text: str) -> Iterator[str]:
+    """Правила для Claude — файлом: claude.cmd (установка через npm) обрезает аргумент на первом переводе строки,
+    и от многострочных правил до Claude доходила только первая строка (найдено 2026-12-28)."""
+    fd, path = tempfile.mkstemp(prefix="storystudio-", suffix=".md")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        yield path
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
 def claude_cli(system: str, user: str, model: str, timeout: float = 300,
+               runner: Callable[..., subprocess.CompletedProcess] = subprocess.run, schema: dict[str, Any] | None = None) -> Answer:
+    with system_file(system) as rules:
+        return _claude_cli(rules, user, model, timeout, runner, schema)
+
+
+def _claude_cli(system: str, user: str, model: str, timeout: float = 300,
                runner: Callable[..., subprocess.CompletedProcess] = subprocess.run, schema: dict[str, Any] | None = None) -> Answer:
     """Один ответ Claude Code без инструментов и без сохранения сессии. Текст идёт через stdin."""
     exe = shutil.which("claude")
@@ -105,7 +128,7 @@ def claude_cli(system: str, user: str, model: str, timeout: float = 300,
         raise LLMError("Claude Code не установлен")
     # Без инструментов, без MCP-серверов и пользовательских хуков: иначе каждый вызов тащит ~125 тыс. токенов контекста
     cmd = [exe, "-p", "--model", model, "--output-format", "stream-json", "--verbose", "--tools", "", "--no-session-persistence",
-           "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands", "--system-prompt", system]
+           "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands", "--system-prompt-file", system]
     if schema:  # Claude Code сам проверяет ответ по схеме — модель не может придумать свои поля
         cmd += ["--json-schema", json.dumps(schema, ensure_ascii=False)]
     cost = 0.0
